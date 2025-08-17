@@ -1,103 +1,144 @@
-import Image from "next/image";
+import PlaidLinkButton from '@/components/PlaidLinkButton';
+import { pool } from '@/lib/db';
+import styles from './page.module.css';
 
-export default function Home() {
+async function getSummary() {
+  const client = await pool.connect();
+  try {
+    const userId = '00000000-0000-0000-0000-000000000001';
+
+    const net = await client.query('select * from v_net_worth where user_id=$1', [userId]);
+    const cash = await client.query(
+      `select name, type, subtype, balance_current
+       from accounts where user_id=$1
+       order by balance_current desc limit 10`,
+      [userId]
+    );
+
+    const holdingsRes = await client.query(
+      `select a.name as account, s.ticker, s.name as security, h.quantity, h.price, h.value, h.as_of
+       from holdings h
+       join accounts a on a.id=h.account_id
+       join securities s on s.id=h.security_id
+       where a.user_id=$1 and h.as_of = (select max(as_of) from holdings)
+       order by value desc
+       limit 25`,
+      [userId]
+    );
+
+    const holdings = holdingsRes.rows.map((r:any) => ({
+      ...r,
+      as_of: r.as_of ? new Date(r.as_of).toISOString().slice(0, 10) : null,
+    }));
+
+    return { net: net.rows[0]?.net_worth ?? 0, cash: cash.rows, holdings };
+  } finally { client.release(); }
+}
+
+export default async function Home() {
+  const data = await getSummary();
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className={styles.pageBg}>
+      <main className={styles.container}>
+        <header className={styles.header}>
+          <h1 className={styles.title}>Personal Finance Tracker</h1>
+          <PlaidLinkButton />
+        </header>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
+        {/* KPI + Accounts */}
+        <section className={styles.sectionGrid}>
+          {/* Net Worth */}
+          <div className={styles.card}>
+            <div className={styles.cardBody}>
+              <div className={styles.cardTitle}>Net Worth</div>
+              <div className={`${styles.kpi} ${styles.currency}`}>
+                {Number(data.net ?? 0).toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          {/* Top Accounts */}
+          <div className={styles.tableCard}>
+            <div className={`${styles.cardBody} ${styles.tableBody}`}>
+              <div className={`${styles.cardTitle} ${styles.mb2}`}>Top Accounts</div>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead className={styles.thead}>
+                    <tr className={styles.theadTr}>
+                      <th className={styles.th}>Account</th>
+                      <th className={styles.th}>Type</th>
+                      <th className={`${styles.th} ${styles.num}`}>Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.cash.map((a:any, i:number) => (
+                      <tr key={i} className={`${styles.row} ${styles.rowHover}`}>
+                        <td className={styles.td}>{a.name}</td>
+                        <td className={styles.td}>
+                          <span className={styles.badge}>
+                            {a.type}{a.subtype ? ` • ${a.subtype}` : ''}
+                          </span>
+                        </td>
+                        <td className={`${styles.td} ${styles.num}`}>
+                          <span className={styles.currency}>
+                            {Number(a.balance_current ?? 0).toLocaleString()}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Holdings */}
+        <section className={styles.card}>
+          <div className={styles.cardBody}>
+            <div className={`${styles.cardTitle} ${styles.mb2}`}>Holdings (latest)</div>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead className={styles.thead}>
+                  <tr className={styles.theadTr}>
+                    <th className={styles.th}>Account</th>
+                    <th className={styles.th}>Ticker</th>
+                    <th className={styles.th}>Name</th>
+                    <th className={`${styles.th} ${styles.num}`}>Qty</th>
+                    <th className={`${styles.th} ${styles.num}`}>Price</th>
+                    <th className={`${styles.th} ${styles.num}`}>Value</th>
+                    <th className={styles.th}>As of</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.holdings.map((h:any, i:number) => (
+                    <tr key={i} className={`${styles.row} ${styles.rowHover}`}>
+                      <td className={styles.td}>{h.account}</td>
+                      <td className={`${styles.td} ${styles.ticker}`}>{h.ticker ?? '-'}</td>
+                      <td className={styles.td}>{h.security}</td>
+                      <td className={`${styles.td} ${styles.num}`}>
+                        {Number(h.quantity ?? 0).toLocaleString()}
+                      </td>
+                      <td className={`${styles.td} ${styles.num}`}>
+                        <span className={styles.currency}>
+                          {Number(h.price ?? 0).toLocaleString()}
+                        </span>
+                      </td>
+                      <td className={`${styles.td} ${styles.num}`}>
+                        <span className={styles.currency}>
+                          {Number(h.value ?? 0).toLocaleString()}
+                        </span>
+                      </td>
+                      <td className={styles.td}>{h.as_of}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }

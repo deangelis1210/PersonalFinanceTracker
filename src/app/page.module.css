@@ -1,0 +1,41 @@
+@reference "tailwindcss";
+
+/* Layout */
+.container   { @apply max-w-6xl mx-auto px-6 py-8 space-y-8; }
+.header      { @apply flex items-center justify-between; }
+.title       { @apply text-3xl font-semibold tracking-tight text-slate-900; }
+
+/* Cards */
+.sectionGrid { @apply grid grid-cols-1 gap-6 md:grid-cols-3; }
+.card        { @apply rounded-2xl bg-white shadow-lg ring-1 ring-black/5; }
+.cardBody    { @apply p-5; }
+.cardTitle   { @apply text-sm font-medium text-black; }
+.kpi         { @apply mt-2 text-4xl font-semibold text-slate-900; }
+
+/* Table wrappers */
+.tableCard { @apply md:col-span-2 rounded-2xl bg-white shadow-lg ring-1 ring-black/5; }
+.tableBody { @apply p-4; }
+.tableWrap { @apply overflow-hidden; }
+.table     { @apply min-w-full text-sm table-fixed; }
+
+/* Tables */
+.table       { @apply min-w-full text-sm; }
+.thead       { @apply bg-slate-50 text-black; }
+.theadTr     { @apply sticky top-0; }
+.th          { @apply px-4 py-2 text-left font-semibold text-black; }
+.td          { @apply px-4 py-2 text-black; }
+.row         { @apply border-t border-slate-200; }
+.rowHover    { @apply hover:bg-slate-50; }
+.num         { @apply text-right tabular-nums text-black; }
+.ticker      { @apply font-medium text-black; }
+
+/* Utilities */
+.mb2         { @apply mb-2; }
+.badge       { @apply inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600; }
+
+/* Currency styling — add a $ automatically */
+.currency::before { content: "$"; margin-right: 0.125rem; color: inherit; }
+.currency        { @apply tabular-nums text-green-600; }
+
+/* Make the whole page look better against the default dark bg on your machine */
+.pageBg     { @apply bg-slate-100 min-h-screen; }
