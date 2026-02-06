@@ -2,7 +2,7 @@ import { Configuration, PlaidApi, PlaidEnvironments } from 'plaid';
 
 export const plaidClient = (() => {
   const config = new Configuration({
-    basePath: PlaidEnvironments[process.env.PLAID_ENV as 'sandbox'|'development'|'production'],
+    basePath: PlaidEnvironments[process.env.PLAID_ENV as 'sandbox'|'production'],
     baseOptions: {
       headers: {
         'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID!,

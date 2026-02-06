@@ -1,3 +1,4 @@
+// src/components/PlaidLinkButton.tsx
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,10 +9,14 @@ export default function PlaidLinkButton() {
   const [linkToken, setLinkToken] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/plaid/link-token', { method: 'POST' })
-      .then((r) => r.json())
-      .then((data) => setLinkToken(data.link_token))
-      .catch(console.error);
+    (async () => {
+      const r = await fetch('/api/plaid/link-token', { method: 'POST' });
+      const data = await r.json();
+      setLinkToken(data.link_token);
+      try {
+        localStorage.setItem('plaid_link_token', data.link_token);
+      } catch {}
+    })().catch(console.error);
   }, []);
 
   const onSuccess = useCallback(async (public_token: string) => {
@@ -27,10 +32,11 @@ export default function PlaidLinkButton() {
   const { open, ready } = usePlaidLink({
     token: linkToken!,
     onSuccess,
-    onExit: (err, meta) => { if (err) console.error(err, meta); },
+    onExit: (err, meta) => {
+      console.error('Plaid Link onExit', err, meta); // keep this for debugging
+    },
   });
 
-  if (!linkToken) return <button className="px-4 py-2 rounded bg-gray-200">Loading…</button>;
   return (
     <button disabled={!ready} onClick={() => open()} className="px-4 py-2 rounded bg-black text-white">
       Link accounts
